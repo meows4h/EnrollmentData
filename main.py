@@ -10,22 +10,25 @@ config = full_config['DEFAULT']  # reading the DEFAULT section
 debug = config['Debug']
 curr_dir = os.path.dirname(__file__)
 
-if debug == 'False': debug = False
-if debug: print('Debug texts are active.')
+if debug == 'False':
+    debug = False
+if debug:
+    print('Debug texts are active.')
 
 # checking for blank input directories
 if config['InputDir'] is not None:
-    input_path = os.path.join(curr_dir, config['InputDir'], config['InputFile'])
+    input_path = os.path.join(curr_dir, config['InputDir'],
+                              config['InputFile'])
 else:
     input_path = os.path.join(curr_dir, config['InputFile'])
 
 if config['OutputDir'] is not None:
-    output_path = os.path.join(curr_dir, config['OutputDir'], config['OutputFile'])
+    output_path = os.path.join(curr_dir, config['OutputDir'],
+                               config['OutputFile'])
 else:
     output_path = os.path.join(curr_dir, config['OutputFile'])
 
 
-# pulling original methods
 def check_dir(directory: str, config):
     '''If the output path already exists, sends a check to the user to make
     sure they do not overwrite their already existing data.'''
@@ -71,19 +74,25 @@ def get_campus(section):
 
 
 def get_book_idx(data, book, campus):
-    '''Grabbing a specific book's index from a set of data.'''
+    '''Grabbing a specific book's index from a set of data. Looks for matching
+       course code and campus is applicable.'''
     found = False
     seen_idx = -1
+
+    # look for book until found
     while True:
         try:
             seen_idx = data['Book'].index(book, seen_idx + 1)
         except ValueError:
             break
         else:
+
+            # non campus check
             if course == data['Course'][seen_idx] and campus == '':
                 found = True
                 break
 
+            # campus check
             elif course == data['Course'][seen_idx] and campus == data['Campus'][seen_idx]:
                 found = True
                 break
@@ -92,18 +101,18 @@ def get_book_idx(data, book, campus):
 
 
 def add_entry(data, book, course, section, max_enroll, act_enroll, campus):
-    ''''''
+    '''Adds an entry to the given data that is fed into the function.'''
     data['Book'].append(book)  # add new book entry
     data['Course'].append(course)  # add associated course
     data['Sections'].append([section])  # add list of sections
-    data['Max Enrollment'].append(max_enroll)
-    data['Current Enrollment'].append(act_enroll)
+    data['Max Enrollment'].append(max_enroll)  # add max enrollment number
+    data['Current Enrollment'].append(act_enroll)  # add current enrollment
     if campus != '':
-        data['Campus'].append(campus)
+        data['Campus'].append(campus)  # add campus if campus is passed in
 
 
 def add_data(data, book, course, section, max_enroll, act_enroll, campus):
-    ''''''
+    '''Adds data to an existing entry within the data fed into the function.'''
     if book not in data['Book']:
         add_entry(data, book, course, section, max_enroll, act_enroll, campus)
 
@@ -119,7 +128,8 @@ def add_data(data, book, course, section, max_enroll, act_enroll, campus):
                 data['Current Enrollment'][index] += act_enroll
 
         else:
-            add_entry(data, book, course, section, max_enroll, act_enroll, campus)
+            add_entry(data, book, course, section, max_enroll,
+                      act_enroll, campus)
 
 
 # getting the sheetname
@@ -149,16 +159,21 @@ campus_data = {'Book': [],
 for idx, row in data.iterrows():
 
     # intake data -- checking for missing information
+
+    # check for missing book Title or Author
     if pd.isna(row['Title']) or pd.isna(row['Author']):
-        if debug: print(f'Missing Book Data: {row}')
+        if debug:
+            print(f'Missing Book Data: {row}')
         continue
     else:
         title = str(row['Title']).title().strip()
         author = str(row['Author']).title().strip()
         book = f'{title} by {author}'
 
+    # check for missing Course or Section numbers
     if pd.isna(row['Course Number'] or pd.isna(row['Section'])):
-        if debug: print(f'Missing Course Data: {row}')
+        if debug:
+            print(f'Missing Course Data: {row}')
         continue
     else:
         course = str(row['Course Number']).strip()
@@ -166,29 +181,38 @@ for idx, row in data.iterrows():
         while len(section) < 3:
             section = '0' + section
 
+    # check for missing Enrollment information
     if pd.isna(row['Max Enrollment']) or pd.isna(row['Actual Enrollment']):
-        if debug: print(f'Missing Enrollment Data: {row}')
+        if debug:
+            print(f'Missing Enrollment Data: {row}')
         continue
     else:
         max_enroll = int(row['Max Enrollment'])
         act_enroll = int(row['Actual Enrollment'])
 
+    # get the campus string
     campus = get_campus(int(section))
 
-    add_data(output_data, book, course, section, max_enroll, act_enroll, '')
-    add_data(campus_data, book, course, section, max_enroll, act_enroll, campus)
+    # add the data to each of the output data frames
+    add_data(output_data, book, course, section,
+             max_enroll, act_enroll, '')
+    add_data(campus_data, book, course, section,
+             max_enroll, act_enroll, campus)
 
 
 def write_to_sheet(data, sheetname, writer):
+    '''Writes the given data to the given Excel file directory.'''
     dataframe = pd.DataFrame(data=data)
-    dataframe.to_excel(writer, sheet_name=sheetname, startrow=1, header=False, index=False)
+    dataframe.to_excel(writer, sheet_name=sheetname, startrow=1,
+                       header=False, index=False)
     worksheet = writer.sheets[sheetname]
     (max_row, max_col) = dataframe.shape
     column_settings = []
     for header in dataframe.columns:
         column_settings.append({'header': header})
 
-    worksheet.add_table(0, 0, max_row, max_col - 1, {'columns': column_settings})
+    worksheet.add_table(0, 0, max_row, max_col - 1,
+                        {'columns': column_settings})
     worksheet.set_column(0, max_col - 1, 12)
 
 
